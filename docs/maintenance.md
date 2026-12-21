@@ -11,7 +11,9 @@ git fetch --no-tags upstream
 git rebase upstream/main
 ```
 
-Resolve conflicts by preserving the fork invariants in `AGENTS.md`. Never merge
+Keep the service on loopback with exactly six read-only MCP tools and their
+matching HTTP routes. Preserve the Host, Origin, JSON POST, cookie permission,
+browser integrity and access checks during rebases. Never merge
 upstream mutation tools or routes into the public composition roots.
 
 ## Browser updates
