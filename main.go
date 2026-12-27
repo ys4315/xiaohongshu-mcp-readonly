@@ -27,6 +27,7 @@ func main() {
 		maxReplies    int
 		site          string
 		closeAfterUse bool
+		showLogin     bool
 	)
 	flag.BoolVar(&headless, "headless", true, "run the browser headlessly")
 	flag.StringVar(&port, "port", "127.0.0.1:18060", "local loopback listen address")
@@ -39,6 +40,7 @@ func main() {
 	flag.IntVar(&maxReplies, "max-replies", 10, "maximum reply-thread threshold")
 	flag.StringVar(&site, "site", xiaohongshu.SiteXiaohongshu, "site: xiaohongshu | rednote")
 	flag.BoolVar(&closeAfterUse, "close-browser-after-use", true, "close the browser after each operation; needs -max-concurrency=1")
+	flag.BoolVar(&showLogin, "login-window", false, "only log in: show the site's login page in a window, save the login, exit")
 	flag.Parse()
 
 	if err := xiaohongshu.SetSite(site); err != nil {
@@ -47,6 +49,13 @@ func main() {
 
 	logrus.Infof("xiaohongshu-mcp version: %s", version)
 	logrus.Infof("site: %s", xiaohongshu.Site().Name)
+
+	if showLogin {
+		if err := loginWindow(); err != nil {
+			logrus.Fatalf("not logged in: %v", err)
+		}
+		return
+	}
 
 	accessPolicy := AccessPolicy{
 		MaxConcurrent: maxConcurrent,
