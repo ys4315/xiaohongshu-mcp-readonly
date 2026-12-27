@@ -2,7 +2,6 @@ package humanize
 
 import (
 	"math"
-	"math/rand"
 	"time"
 )
 
@@ -36,8 +35,9 @@ func (l LogNormal) sample(norm float64) time.Duration {
 	return d
 }
 
+// Sample is always the middle value: a pause for the page, not an imitation of a person.
 func (l LogNormal) Sample() time.Duration {
-	return l.sample(rand.NormFloat64())
+	return l.sample(0)
 }
 
 type TimingProfile map[Action]LogNormal

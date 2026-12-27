@@ -23,11 +23,7 @@ func main() {
 	}
 
 	// 登录的时候，需要界面，所以不能无头模式。
-	// 登录与后续运行共用同一份站点会话文件和 seed。
-	store := cookies.NewLoadCookie(cookies.GetCookiesFilePathForSite(site))
-
 	b := browser.NewBrowser(false,
-		browser.WithFingerprintSeed(configs.ResolveFingerprintSeed(store)),
 		browser.WithProxy(configs.ProxyFromEnv()),
 		browser.WithSite(site),
 	)

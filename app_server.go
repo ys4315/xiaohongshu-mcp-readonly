@@ -21,6 +21,7 @@ type AppServer struct {
 	mcpServer          *mcp.Server
 	router             *gin.Engine
 	httpServer         *http.Server
+	token              string
 }
 
 func NewAppServer(xiaohongshuService *XiaohongshuService) *AppServer {

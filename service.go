@@ -747,8 +747,7 @@ func addFeedSourceURLs(feeds []xiaohongshu.Feed) {
 
 func newBrowser() *browser.Browser {
 	return browser.NewBrowser(configs.IsHeadless(),
-		browser.WithBrowserBinary(configs.BrowserBin(), configs.BrowserSourceFingerprint()),
-		browser.WithFingerprintSeed(configs.FingerprintSeed()),
+		browser.WithBrowserBinary(configs.BrowserBin()),
 		browser.WithProxy(configs.Proxy()),
 		browser.WithSite(xiaohongshu.Site().Name),
 	)

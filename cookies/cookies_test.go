@@ -58,60 +58,27 @@ func TestLoadSaveCookies(t *testing.T) {
 	}
 }
 
-func TestSeed(t *testing.T) {
-	t.Run("v1裸数组读不到seed且cookies原样", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "cookies.json")
-		raw := []byte(`[{"name":"web_session","value":"x"}]`)
-		assert.NoError(t, os.WriteFile(path, raw, 0644))
+func TestSaveNothingKeepsTheLogin(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cookies.json")
+	c := NewLoadCookie(path)
+	want := []byte(`[{"name":"web_session","value":"x"}]`)
+	require.NoError(t, c.SaveCookies(want))
 
-		c := NewLoadCookie(path)
-
-		got, err := c.LoadCookies()
-		assert.NoError(t, err)
-		assert.Equal(t, decodeJSON(t, raw), decodeJSON(t, got))
-		assert.Equal(t, 0, c.LoadSeed())
-	})
-
-	t.Run("存seed后读得回来且cookies内容不走样", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "cookies.json")
-		c := NewLoadCookie(path)
-
-		// Noncanonical JSON catches accidental decode-and-reencode changes.
-		raw := []byte(`[{"value":"x","name":"web_session","expires":1.75e9}]`)
-		assert.NoError(t, c.SaveCookies(raw))
-		assert.NoError(t, c.SaveSeed(23088))
-
-		assert.Equal(t, 23088, c.LoadSeed())
-
-		got, err := c.LoadCookies()
-		assert.NoError(t, err)
-		assert.Equal(t, decodeJSON(t, raw), decodeJSON(t, got))
-	})
+	for _, nothing := range []string{"", "[]", "null", "{"} {
+		assert.Error(t, c.SaveCookies([]byte(nothing)))
+	}
+	got, err := c.LoadCookies()
+	require.NoError(t, err)
+	assert.Equal(t, decodeJSON(t, want), decodeJSON(t, got))
 }
 
-func TestSeedRobustness(t *testing.T) {
-	t.Run("存cookies不冲掉已有的seed", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "cookies.json")
-		c := NewLoadCookie(path)
-
-		assert.NoError(t, c.SaveSeed(23088))
-		assert.NoError(t, c.SaveCookies([]byte(`[{"name":"web_session","value":"new"}]`)))
-
-		assert.Equal(t, 23088, c.LoadSeed())
-	})
-
-	t.Run("文件损坏时降级为没有seed且不panic", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "cookies.json")
-		assert.NoError(t, os.WriteFile(path, []byte(`{"version":2,"seed":`), 0644))
-
-		assert.Equal(t, 0, NewLoadCookie(path).LoadSeed())
-	})
-
-	t.Run("文件不存在时读seed返回0", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "nope.json")
-
-		assert.Equal(t, 0, NewLoadCookie(path).LoadSeed())
-	})
+func TestSaveIntoOldFileMakesItPrivate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cookies.json")
+	require.NoError(t, os.WriteFile(path, []byte("[]"), 0644))
+	require.NoError(t, NewLoadCookie(path).SaveCookies([]byte(`[{"name":"a"}]`)))
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
 }
 
 func decodeJSON(t *testing.T, data []byte) any {

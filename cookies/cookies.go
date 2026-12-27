@@ -13,7 +13,6 @@ import (
 // RawMessage preserves cookie fields while wrapping legacy arrays in the v2 envelope.
 type sessionFile struct {
 	Version int             `json:"version"`
-	Seed    int             `json:"seed,omitempty"`
 	SavedAt string          `json:"saved_at,omitempty"`
 	Cookies json.RawMessage `json:"cookies"`
 }
@@ -23,8 +22,6 @@ const localCookiesPath = "cookies.json"
 type Cookier interface {
 	LoadCookies() ([]byte, error)
 	SaveCookies(data []byte) error
-	LoadSeed() int
-	SaveSeed(seed int) error
 }
 
 type localCookie struct {
@@ -57,39 +54,16 @@ func (c *localCookie) LoadCookies() ([]byte, error) {
 	return data, nil
 }
 
-func (c *localCookie) LoadSeed() int {
-	data, err := os.ReadFile(c.path)
-	if err != nil {
-		return 0
-	}
-
-	var f sessionFile
-	if err := json.Unmarshal(data, &f); err != nil {
-		return 0
-	}
-	return f.Seed
-}
-
-func (c *localCookie) SaveCookies(data []byte) error {
-	return c.write(data, c.LoadSeed())
-}
-
-func (c *localCookie) SaveSeed(seed int) error {
-	cks, err := c.LoadCookies()
-	if err != nil {
-		cks = nil
-	}
-	return c.write(cks, seed)
-}
-
-func (c *localCookie) write(cks []byte, seed int) error {
-	if len(cks) == 0 {
-		cks = []byte("[]")
+// SaveCookies puts the new login in place in one step. No cookies is a fault,
+// never a reason to replace the login that is there.
+func (c *localCookie) SaveCookies(cks []byte) error {
+	var some []json.RawMessage
+	if err := json.Unmarshal(cks, &some); err != nil || len(some) == 0 {
+		return errors.New("no cookies to save")
 	}
 
 	data, err := json.MarshalIndent(sessionFile{
 		Version: 2,
-		Seed:    seed,
 		SavedAt: time.Now().Format(time.RFC3339),
 		Cookies: json.RawMessage(cks),
 	}, "", "  ")
@@ -103,10 +77,14 @@ func (c *localCookie) write(cks []byte, seed int) error {
 		}
 	}
 
-	if err := os.WriteFile(c.path, data, 0600); err != nil {
+	fresh := c.path + ".new"
+	if err := os.WriteFile(fresh, data, 0600); err != nil {
 		return err
 	}
-	return os.Chmod(c.path, 0600)
+	if err := os.Chmod(fresh, 0600); err != nil {
+		return err
+	}
+	return os.Rename(fresh, c.path)
 }
 
 func GetCookiesFilePath() string {

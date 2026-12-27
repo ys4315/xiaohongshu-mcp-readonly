@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
-	"math/rand"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -20,26 +18,6 @@ func pressAndRelease(mouse *rod.Mouse) error {
 	time.Sleep(defaultTiming[ClickHold].Sample())
 
 	return mouse.Up(proto.InputMouseButtonLeft, 1)
-}
-
-func jitterOffset(size float64) float64 {
-	limit := math.Min(math.Abs(size)*0.15, 8)
-	return (rand.Float64() - 0.5) * 2 * limit
-}
-
-func jitterInQuad(pt proto.Point, q proto.DOMQuad) proto.Point {
-	return proto.Point{
-		X: pt.X + jitterOffset(q[4]-q[0]),
-		Y: pt.Y + jitterOffset(q[5]-q[1]),
-	}
-}
-
-func jitterOn(elem *rod.Element, pt proto.Point) proto.Point {
-	shape, err := elem.Shape()
-	if err != nil || len(shape.Quads) == 0 {
-		return pt
-	}
-	return jitterInQuad(pt, shape.Quads[0])
 }
 
 func ensurePointInViewport(page *rod.Page, pt proto.Point) error {
@@ -81,13 +59,13 @@ func Click(elem *rod.Element) error {
 		return err
 	}
 
-	target := jitterOn(elem, *pt)
+	target := *pt
 	if err := ensureClickable(elem, target); err != nil {
 		return err
 	}
 
 	mouse := elem.Page().Mouse
-	if err := moveMouseCurved(mouse, target); err != nil {
+	if err := mouse.MoveTo(target); err != nil {
 		return err
 	}
 
@@ -113,20 +91,20 @@ func ClickNoWait(elem *rod.Element) error {
 	q := shape.Quads[0]
 	center := proto.Point{X: (q[0] + q[4]) / 2, Y: (q[1] + q[5]) / 2}
 
-	target := jitterInQuad(center, q)
+	target := center
 	if err := ensureClickable(elem, target); err != nil {
 		return err
 	}
 
 	mouse := elem.Page().Mouse
-	if err := moveMouseCurved(mouse, target); err != nil {
+	if err := mouse.MoveTo(target); err != nil {
 		return err
 	}
 	return pressAndRelease(mouse)
 }
 
 func MoveTo(page *rod.Page, pt proto.Point) error {
-	return moveMouseCurved(page.Mouse, pt)
+	return page.Mouse.MoveTo(pt)
 }
 
 func Hover(elem *rod.Element) error {
@@ -141,10 +119,10 @@ func Hover(elem *rod.Element) error {
 	q := shape.Quads[0]
 	center := proto.Point{X: (q[0] + q[4]) / 2, Y: (q[1] + q[5]) / 2}
 
-	target := jitterInQuad(center, q)
+	target := center
 	if err := ensureClickable(elem, target); err != nil {
 		return err
 	}
 
-	return moveMouseCurved(elem.Page().Mouse, target)
+	return elem.Page().Mouse.MoveTo(target)
 }

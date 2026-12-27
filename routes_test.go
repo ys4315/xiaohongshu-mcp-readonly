@@ -48,7 +48,7 @@ func decodeMCPResponse(t *testing.T, response *http.Response, target any) {
 //
 // 契约由 routes.go 里一行 Stateless 支撑，丢掉它编译和其他单测都不会报错。
 func TestMCPStatelessSinglePost(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -87,7 +87,7 @@ func TestMCPStatelessSinglePost(t *testing.T) {
 }
 
 func TestMCPInitializeIncludesReadOnlyInstructions(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -129,7 +129,7 @@ func TestMCPInitializeIncludesReadOnlyInstructions(t *testing.T) {
 }
 
 func TestOnlyReadOnlyToolsRegistered(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -168,7 +168,7 @@ func TestOnlyReadOnlyToolsRegistered(t *testing.T) {
 }
 
 func TestMCPToolsExposeStructuredContracts(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -224,7 +224,7 @@ func TestMCPToolsExposeStructuredContracts(t *testing.T) {
 }
 
 func TestMCPToolErrorIncludesStructuredRecoveryAction(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -280,7 +280,7 @@ func TestMCPToolSuccessIncludesStructuredContent(t *testing.T) {
 	service.logins.remember(xiaohongshu.LoginState{
 		Stage: xiaohongshu.LoginStageLoggedIn,
 	})
-	router := setupRoutes(NewAppServer(service))
+	router := testRoutes(NewAppServer(service))
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -326,7 +326,7 @@ func TestMCPToolSuccessIncludesStructuredContent(t *testing.T) {
 }
 
 func TestHealthIncludesSiteAndEffectivePolicy(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	request.Host = "127.0.0.1:18060"
@@ -384,7 +384,7 @@ func TestMCPProgressUsesRequestStream(t *testing.T) {
 	)
 	appServer.mcpServer = progressServer
 
-	server := httptest.NewServer(setupRoutes(appServer))
+	server := httptest.NewServer(testRoutes(appServer))
 	defer server.Close()
 
 	request, err := http.NewRequest(
@@ -461,7 +461,7 @@ func TestOnlyReadOnlyRoutesRegistered(t *testing.T) {
 }
 
 func TestLocalRequestMiddlewareRejectsRemoteHost(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	request.Host = "example.com:18060"
@@ -472,7 +472,7 @@ func TestLocalRequestMiddlewareRejectsRemoteHost(t *testing.T) {
 }
 
 func TestLocalRequestMiddlewareRejectsCrossOrigin(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	request.Host = "127.0.0.1:18060"
@@ -484,7 +484,7 @@ func TestLocalRequestMiddlewareRejectsCrossOrigin(t *testing.T) {
 }
 
 func TestLocalRequestMiddlewareRejectsCrossSiteBrowserRequest(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/login/session", nil)
 	request.Host = "127.0.0.1:18060"
@@ -496,7 +496,7 @@ func TestLocalRequestMiddlewareRejectsCrossSiteBrowserRequest(t *testing.T) {
 }
 
 func TestLocalRequestMiddlewareAcceptsSameLoopbackOrigin(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	request.Host = "127.0.0.1:18060"
@@ -515,7 +515,7 @@ func TestHealthReportsRunningOperation(t *testing.T) {
 		MaxComments:  10,
 		MaxReplies:   5,
 	})
-	router := setupRoutes(NewAppServer(service))
+	router := testRoutes(NewAppServer(service))
 
 	release := make(chan struct{})
 	done := make(chan error, 1)
@@ -563,7 +563,7 @@ func TestHealthReportsStuckOperation(t *testing.T) {
 		MaxComments:  10,
 		MaxReplies:   5,
 	})
-	router := setupRoutes(NewAppServer(service))
+	router := testRoutes(NewAppServer(service))
 
 	release := make(chan struct{})
 	err := service.accessGate.Run(
@@ -600,7 +600,7 @@ func TestHealthReportsStuckOperation(t *testing.T) {
 }
 
 func TestRequestLoggingAddsRequestID(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	request.Host = "127.0.0.1:18060"
@@ -611,7 +611,7 @@ func TestRequestLoggingAddsRequestID(t *testing.T) {
 }
 
 func TestLocalRequestMiddlewareRequiresJSONForPost(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/login/session", nil)
 	request.Host = "127.0.0.1:18060"

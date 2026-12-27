@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"fmt"
 	"mime"
 	"net"
@@ -59,6 +60,27 @@ func localRequestMiddleware() gin.HandlerFunc {
 			}
 		}
 
+		c.Next()
+	}
+}
+
+// openPaths need no token: they show that the service runs and the QR code
+// for the person who signs in. Everything that reads the site needs it.
+var openPaths = map[string]bool{
+	"/health":               true,
+	"/api/v1/login/session": true,
+}
+
+func tokenMiddleware(token string) gin.HandlerFunc {
+	want := []byte("Bearer " + token)
+	return func(c *gin.Context) {
+		path := c.Request.URL.Path
+		if (strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/mcp")) && !openPaths[path] &&
+			(token == "" || subtle.ConstantTimeCompare([]byte(c.GetHeader("Authorization")), want) != 1) {
+			respondError(c, http.StatusUnauthorized, "TOKEN_REQUIRED", "The token is missing or wrong", nil)
+			c.Abort()
+			return
+		}
 		c.Next()
 	}
 }

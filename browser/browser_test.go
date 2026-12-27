@@ -53,29 +53,18 @@ func TestValidateProxyURL(t *testing.T) {
 func TestOptions(t *testing.T) {
 	cfg := &browserConfig{}
 	WithSite("rednote")(cfg)
-	WithFingerprintSeed(98759)(cfg)
 	WithProxy("http://127.0.0.1:8080")(cfg)
-	WithBrowserBinary("/usr/bin/chromium", false)(cfg)
+	WithBrowserBinary("/usr/bin/chromium")(cfg)
 
 	assert.Equal(t, "rednote", cfg.site)
-	assert.Equal(t, 98759, cfg.fingerprintSeed)
 	assert.Equal(t, "http://127.0.0.1:8080", cfg.proxy)
 	assert.Equal(t, "/usr/bin/chromium", cfg.browserBin)
-	assert.False(t, cfg.sourceFingerprint)
 }
 
 func TestOptionsDefaults(t *testing.T) {
 	cfg := &browserConfig{}
 
 	assert.Empty(t, cfg.site)
-	assert.Zero(t, cfg.fingerprintSeed)
 	assert.Empty(t, cfg.proxy)
 	assert.Empty(t, cfg.browserBin)
-	assert.False(t, cfg.sourceFingerprint)
-}
-
-func TestFallbackViewportUsesStableSeed(t *testing.T) {
-	assert.Equal(t, fallbackViewport(98759), fallbackViewport(98759))
-	assert.Contains(t, fallbackViewports, fallbackViewport(98759))
-	assert.Equal(t, fallbackViewports[0], fallbackViewport(0))
 }

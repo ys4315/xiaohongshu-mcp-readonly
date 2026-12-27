@@ -14,7 +14,7 @@ import (
 )
 
 func TestLoginPage(t *testing.T) {
-	router := setupRoutes(NewAppServer(NewXiaohongshuService()))
+	router := testRoutes(NewAppServer(NewXiaohongshuService()))
 
 	root := httptest.NewRecorder()
 	rootRequest := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -85,7 +85,7 @@ func TestPublicLoginStateHidesUnverifiedSuccess(t *testing.T) {
 
 func TestLoginSessionStateEndpoint(t *testing.T) {
 	service := NewXiaohongshuService()
-	router := setupRoutes(NewAppServer(service))
+	router := testRoutes(NewAppServer(service))
 
 	requestState := func(t *testing.T) LoginQrcodeResponse {
 		t.Helper()

@@ -15,6 +15,7 @@ func setupRoutes(appServer *AppServer) *gin.Engine {
 	router.Use(requestLoggingMiddleware())
 	router.Use(errorHandlingMiddleware())
 	router.Use(localRequestMiddleware())
+	router.Use(tokenMiddleware(appServer.token))
 
 	router.GET("/health", appServer.healthHandler)
 	registerLoginPageRoutes(router)

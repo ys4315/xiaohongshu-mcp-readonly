@@ -1,30 +1,36 @@
 package browser
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
 
+	"github.com/go-rod/rod"
+	"github.com/go-rod/rod/lib/launcher"
+	"github.com/go-rod/rod/lib/proto"
 	"github.com/sinmentis/xiaohongshu-mcp-readonly/cookies"
 	"github.com/sirupsen/logrus"
-	"github.com/xpzouying/headless_browser"
 )
 
-type Browser = headless_browser.Browser
+// Browser is an ordinary Chrome started by rod. It keeps its sandbox and does
+// not hide that it is automated: no injected scripts, no invented fingerprint.
+type Browser struct {
+	browser  *rod.Browser
+	launcher *launcher.Launcher
+}
 
-var fallbackViewports = []string{
-	"1365,768",
-	"1440,900",
-	"1536,864",
-	"1920,1080",
+func (b *Browser) NewPage() *rod.Page { return b.browser.MustPage() }
+
+func (b *Browser) Close() {
+	b.browser.MustClose()
+	b.launcher.Cleanup()
 }
 
 type browserConfig struct {
-	site              string
-	fingerprintSeed   int
-	proxy             string
-	browserBin        string
-	sourceFingerprint bool
+	site       string
+	proxy      string
+	browserBin string
 }
 
 type Option func(*browserConfig)
@@ -41,16 +47,9 @@ func WithProxy(proxy string) Option {
 	}
 }
 
-func WithFingerprintSeed(seed int) Option {
-	return func(c *browserConfig) {
-		c.fingerprintSeed = seed
-	}
-}
-
-func WithBrowserBinary(path string, sourceFingerprint bool) Option {
+func WithBrowserBinary(path string) Option {
 	return func(c *browserConfig) {
 		c.browserBin = path
-		c.sourceFingerprint = sourceFingerprint
 	}
 }
 
@@ -92,71 +91,47 @@ func NewBrowser(headless bool, options ...Option) *Browser {
 	}
 
 	if cfg.browserBin == "" {
-		resolution, err := ResolveBrowser()
+		path, err := ResolveBrowser()
 		if err != nil {
 			panic(fmt.Sprintf("浏览器不可用，拒绝启动: %v", err))
 		}
-		cfg.browserBin = resolution.Path
-		cfg.sourceFingerprint = resolution.SourceFingerprint
+		cfg.browserBin = path
 	}
 
-	extraFlags := make(map[string]string)
-	opts := []headless_browser.Option{
-		headless_browser.WithHeadless(headless),
-		headless_browser.WithChromeBinPath(cfg.browserBin),
-	}
-
-	if cfg.sourceFingerprint {
-		opts = append(opts,
-			headless_browser.WithFingerprint(""),
-			headless_browser.WithStealthJS(false),
-			headless_browser.WithLanguage("zh-CN"),
-		)
-		extraFlags["fingerprint-brand"] = "Chrome"
-	} else {
-		opts = append(opts, headless_browser.WithStealthJS(true))
-		extraFlags["lang"] = "zh-CN"
-		if cfg.fingerprintSeed > 0 {
-			viewport := fallbackViewport(cfg.fingerprintSeed)
-			extraFlags["window-size"] = viewport
-			logrus.Infof(
-				"fallback browser identity pinned: seed=%d viewport=%s",
-				cfg.fingerprintSeed,
-				viewport,
-			)
-		}
-	}
+	l := launcher.New().
+		Headless(headless).
+		Leakless(false).
+		Bin(cfg.browserBin).
+		Set("lang", "zh-CN").
+		Set("window-size", "1440,900")
 
 	if cfg.proxy != "" {
 		proxyURL, err := validateProxyURL(cfg.proxy)
 		if err != nil {
 			panic(fmt.Sprintf("代理配置无效: %v", err))
 		}
-		opts = append(opts, headless_browser.WithProxy(proxyURL))
+		l = l.Proxy(proxyURL)
 		logrus.Infof("Using proxy: %s", maskProxyCredentials(proxyURL))
 	}
 
-	if cfg.sourceFingerprint && cfg.fingerprintSeed > 0 {
-		opts = append(opts, headless_browser.WithFingerprintSeed(cfg.fingerprintSeed))
-		logrus.Infof("fingerprint seed pinned: %d", cfg.fingerprintSeed)
+	b := &Browser{
+		browser:  rod.New().ControlURL(l.MustLaunch()).MustConnect(),
+		launcher: l,
 	}
-
-	opts = append(opts, headless_browser.WithExtraFlags(extraFlags))
-
-	cookieLoader := cookies.NewLoadCookie(cookies.GetCookiesFilePathForSite(cfg.site))
-	if data, err := cookieLoader.LoadCookies(); err == nil {
-		opts = append(opts, headless_browser.WithCookies(string(data)))
-		logrus.Debug("loaded cookies from file successfully")
-	} else {
-		logrus.Warnf("failed to load cookies: %v", err)
-	}
-
-	return headless_browser.New(opts...)
+	b.loadCookies(cfg.site)
+	return b
 }
 
-func fallbackViewport(seed int) string {
-	if seed <= 0 {
-		return fallbackViewports[0]
+func (b *Browser) loadCookies(site string) {
+	data, err := cookies.NewLoadCookie(cookies.GetCookiesFilePathForSite(site)).LoadCookies()
+	if err != nil {
+		logrus.Warn("no saved login")
+		return
 	}
-	return fallbackViewports[seed%len(fallbackViewports)]
+	var saved []*proto.NetworkCookie
+	if err := json.Unmarshal(data, &saved); err != nil {
+		logrus.Warn("saved login cannot be read")
+		return
+	}
+	b.browser.MustSetCookies(saved...)
 }

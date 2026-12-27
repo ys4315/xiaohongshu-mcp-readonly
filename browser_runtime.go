@@ -56,6 +56,10 @@ type browserRuntime struct {
 	launches    uint64
 	lastFailure string
 	closed      bool
+
+	// closeAfterUse gives the memory back once an operation is done. Only for
+	// one operation at a time: it closes the browser under any other.
+	closeAfterUse bool
 }
 
 func newBrowserRuntime(factory browserProcessFactory) *browserRuntime {
@@ -93,6 +97,12 @@ func (r *browserRuntime) Run(ctx context.Context, fn func(*rod.Page) error) erro
 		}
 		if ctx.Err() == nil && shouldResetBrowser(err) {
 			r.resetAsync(process, "browser operation failed")
+		} else if r.closeAfterUse {
+			closing, cancel := context.WithTimeout(context.Background(), browserCloseWarning)
+			defer cancel()
+			if closeErr := r.ResetAndWait(closing, "closed after use"); closeErr != nil {
+				logrus.WithField("error_type", fmt.Sprintf("%T", closeErr)).Warn("Browser did not close after use")
+			}
 		}
 		return err
 	case <-ctx.Done():
